@@ -3,11 +3,13 @@ using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using VulkanLargeTextures.Core.Localization;
 using static System.Net.Mime.MediaTypeNames;
@@ -22,25 +24,16 @@ namespace VulkanLargeTextures.Core
     {
         private static readonly ushort LoadMultiplier = 10;
         private static readonly bool Resize = true;
-        private static readonly bool Parallelization = true;
+        private static readonly LoadStrategy LoadStrategy = LoadStrategy.Background;
         private static readonly bool SkipFrame = false;
         
         // Resources for drawing.
-        private GraphicsDeviceManager _graphicsDeviceManager;
-
-        /// <summary>
-        /// Indicates if the game is running on a mobile platform.
-        /// </summary>
-        public readonly static bool IsMobile = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
-
-        /// <summary>
-        /// Indicates if the game is running on a desktop platform.
-        /// </summary>
-        public readonly static bool IsDesktop = OperatingSystem.IsMacOS() || OperatingSystem.IsLinux() || OperatingSystem.IsWindows();
-
-        private readonly Stopwatch _stopwatch;
-        private readonly List<Texture2D> _contentManagers;
-        private readonly List<Texture2D> _textures;
+        private readonly GraphicsDeviceManager _graphicsDeviceManager;
+        private readonly Stopwatch _loadStopwatch;
+        private readonly Stopwatch _renderStopwatch;
+        private readonly Stopwatch _presentStopwatch;
+        private readonly ConcurrentBag<ContentManager> _contentManagers;
+        private readonly ConcurrentBag<Texture2D> _textures;
         private Rectangle _rectangle;
         private SpriteBatch _spriteBatch;
         private long? _texturesLoadedIn;
@@ -49,7 +42,8 @@ namespace VulkanLargeTextures.Core
         private ulong _tick;
         private ulong _frame;
         private ParallelLoopResult _parallelLoopResult;
-        private bool _pendingParallelLoad;
+        private bool _pendingLoad;
+        private readonly IList<Thread> _threads = new List<Thread>();
 
         /// <summary>
         /// Initializes a new instance of the game. Configures platform-specific settings, 
@@ -68,9 +62,14 @@ namespace VulkanLargeTextures.Core
             // Configure screen orientations.
             _graphicsDeviceManager.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
 
-            _stopwatch = new Stopwatch();
-            _contentManagers = new List<Texture2D>(LoadMultiplier);
-            _textures = new List<Texture2D>(100_000);
+            _loadStopwatch = new Stopwatch();
+            _renderStopwatch = new Stopwatch();
+            _presentStopwatch = new Stopwatch();
+
+            //_contentManagers = new List<ContentManager>(LoadMultiplier);
+            _contentManagers = new ConcurrentBag<ContentManager>();
+            //_textures = new List<Texture2D>(100_000);
+            _textures = new ConcurrentBag<Texture2D>();
         }
 
         /// <summary>
@@ -111,8 +110,6 @@ namespace VulkanLargeTextures.Core
         {
             base.LoadContent();
 
-            _stopwatch.Start();
-            
             var contentRoot = Content.RootDirectory;
             var textureFiles = Directory
                 .EnumerateFiles(
@@ -121,12 +118,61 @@ namespace VulkanLargeTextures.Core
                 .Select(Path.GetFileNameWithoutExtension)
                 .ToList();
 
-            if (Parallelization)
+            _loadStopwatch.Start();
+            if (LoadStrategy == LoadStrategy.Background)
+            {
+                for (var i = 0; i < LoadMultiplier; i++)
+                {
+                    var threadId = i;
+                    var backgroundThread = new Thread(() =>
+                    {
+                        try
+                        {
+                            Console.WriteLine($@"Loading batch {threadId}...");
+                            var contentManager = new ContentManager(Services, contentRoot);
+                            _contentManagers.Add(contentManager);
+
+                            //var textures = textureFiles
+                            //    .Select(contentManager.Load<Texture2D>);
+                            //
+                            ////_textures.AddRange(textures);
+                            //foreach (var texture in textures)
+                            //{
+                            //    _textures.Add(texture);
+                            //}
+                            var textures = new List<Texture2D>(textureFiles.Count);
+                            foreach (var textureFile in textureFiles)
+                            {
+                                //Console.WriteLine($@"Batch {threadId} loading texture: {textureFile}");
+                                var texture = contentManager.Load <Texture2D>(textureFile);
+                                //Console.WriteLine($@"Batch {threadId} finished texture: {textureFile}");
+                                _textures.Add(texture);
+                            }
+
+                            Console.WriteLine($@"Loaded batch {threadId}");
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine(ex);
+                            throw;
+                        }
+                    })
+                    {
+                        IsBackground = true,
+                    };
+
+                    _threads.Add(backgroundThread);
+                    backgroundThread.Start();
+                }
+            }
+            else if (LoadStrategy == LoadStrategy.Parallel)
             {
                 _parallelLoopResult = Parallel.For(0, LoadMultiplier, (i, state) =>
                 {
                     Console.WriteLine($@"Loading batch {i}...");
                     var contentManager = new ContentManager(Services, contentRoot);
+                    _contentManagers.Add(contentManager);
+                    
                     var textures = textureFiles
                         .Select(contentManager.Load<Texture2D>);
 
@@ -134,23 +180,30 @@ namespace VulkanLargeTextures.Core
                     {
                         _textures.Add(texture);
                     }
+                    Console.WriteLine($@"Loaded batch {i}");
                 });
             }
-            else
+            else if (LoadStrategy == LoadStrategy.Serial)
             {
                 for (var i = 0; i < LoadMultiplier; i++)
                 {
                     Console.WriteLine($@"Loading batch {i}...");
                     var contentManager = new ContentManager(Services, contentRoot);
+                    _contentManagers.Add(contentManager);
+
                     var textures = textureFiles
                         .Select(contentManager.Load<Texture2D>);
 
-                    _textures.AddRange(textures);
+                    foreach (var texture in textures)
+                    {
+                        _textures.Add(texture);
+                    }
                 }
             }
-
-            _stopwatch.Stop();
-            _texturesLoadedIn = _stopwatch.ElapsedMilliseconds;
+            else
+            {
+                throw new NotImplementedException($"{nameof(LoadStrategy)} : {LoadStrategy} not implemented.");
+            }
         }
 
         /// <summary>
@@ -164,14 +217,26 @@ namespace VulkanLargeTextures.Core
             // Exit the game if the Back button (GamePad) or Escape key (Keyboard) is pressed.
             if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed
                 || Keyboard.GetState().IsKeyDown(Keys.Escape))
+            {
                 Exit();
+            }
 
             var viewportSize = GraphicsDevice.Viewport.Bounds.Size;
             _rectangle = new Rectangle(0, 0, viewportSize.X, viewportSize.Y);
 
             _tick += 1;
 
-            _pendingParallelLoad = Parallelization && !_parallelLoopResult.IsCompleted;
+            var isParallelizationActive = LoadStrategy == LoadStrategy.Parallel && !_parallelLoopResult.IsCompleted;
+            var isAnyThreadActive = _threads.Any(t => t.IsAlive);
+            _pendingLoad = isParallelizationActive || isAnyThreadActive;
+
+            if (!_pendingLoad && (!SkipFrame || _frame > 0) && !_texturesLoadedIn.HasValue)
+            {
+                _loadStopwatch.Stop();
+                _texturesLoadedIn = _loadStopwatch.ElapsedMilliseconds;
+
+                Console.WriteLine($@"Textures loaded in: {_texturesLoadedIn} ms");
+            }
 
             base.Update(gameTime);
         }
@@ -187,15 +252,17 @@ namespace VulkanLargeTextures.Core
             // Clears the screen with the MonoGame orange color before drawing.
             GraphicsDevice.Clear(Color.MonoGameOrange);
 
-            _stopwatch.Restart();
-            
-            if (!_pendingParallelLoad && (!SkipFrame || _frame > 0))
+            if (!_pendingLoad && (!SkipFrame || _frame > 0))
             {
+                if (!_presentedIn.HasValue)
+                {
+                    _renderStopwatch.Start();
+                }
+
                 _spriteBatch.Begin();
                 
-                for (var i = 0; i < _textures.Count; i++)
+                foreach (var texture in _textures)
                 {
-                    var texture = _textures[i];
                     _spriteBatch.Draw(texture, _rectangle, Color.White * 0.5f);
                 }
 
@@ -204,27 +271,26 @@ namespace VulkanLargeTextures.Core
 
             base.Draw(gameTime);
             
-            _stopwatch.Stop();
-
-            if (!_pendingParallelLoad && (!SkipFrame || _frame > 0) && !_texturesRenderedIn.HasValue)
+            if (!_pendingLoad && (!SkipFrame || _frame > 0) && !_texturesRenderedIn.HasValue)
             {
-                _texturesRenderedIn = _stopwatch.ElapsedMilliseconds;
+                _renderStopwatch.Stop();
+                _texturesRenderedIn = _renderStopwatch.ElapsedMilliseconds;
 
-                Console.WriteLine($@"Textures loaded in: {_texturesLoadedIn} ms");
                 Console.WriteLine($@"{_textures.Count} textures rendered in: {_texturesRenderedIn} ms");
+
+                _presentStopwatch.Start();
             }
-            
-            _stopwatch.Restart();
         }
 
         protected override void EndDraw()
         {
             base.EndDraw();
 
-            _stopwatch.Stop();
-            if (!_pendingParallelLoad && (!SkipFrame || _frame > 0) && !_presentedIn.HasValue)
+            if (!_pendingLoad && (!SkipFrame || _frame > 0) && !_presentedIn.HasValue)
             {
-                _presentedIn = _stopwatch.ElapsedMilliseconds;
+                _presentStopwatch.Stop();
+                _presentedIn = _presentStopwatch.ElapsedMilliseconds;
+
                 Console.WriteLine($@"Presented in: {_presentedIn} ms");
             }
 

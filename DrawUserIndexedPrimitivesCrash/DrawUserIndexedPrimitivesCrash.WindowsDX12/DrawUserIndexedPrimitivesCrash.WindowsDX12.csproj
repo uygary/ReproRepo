@@ -16,8 +16,8 @@
       <UpToDateCheckInput Include="..\Content\Assets\**\*" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.5-preview.*" />
-    <PackageReference Include="MonoGame.Runtime.Windows.DX12" Version="3.8.5-preview.*" />
+    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.5-local.*" />
+    <PackageReference Include="MonoGame.Runtime.Windows.DX12" Version="3.8.5-local.*" />
   </ItemGroup>
   <Import Project="..\DrawUserIndexedPrimitivesCrash.Content\BuildContent.targets" />
 </Project>

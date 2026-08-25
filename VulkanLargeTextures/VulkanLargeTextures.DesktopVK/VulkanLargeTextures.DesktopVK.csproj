@@ -17,16 +17,16 @@
   </ItemGroup>
   <ItemGroup>
     <!--
-    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.5-preview.*" />
-    <PackageReference Include="MonoGame.Runtime.Windows.Vulkan" Version="3.8.5-preview.*" />
-    <PackageReference Include="MonoGame.Runtime.Linux.Vulkan" Version="3.8.5-preview.*" />
-    <PackageReference Include="MonoGame.Runtime.Mac.Vulkan" Version="3.8.5-preview.*" />
+    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.5.1" />
+    <PackageReference Include="MonoGame.Runtime.Windows.Vulkan" Version="3.8.5.1" />
+    <PackageReference Include="MonoGame.Runtime.Linux.Vulkan" Version="3.8.5.1" />
+    <PackageReference Include="MonoGame.Runtime.Mac.Vulkan" Version="3.8.5.1" />
     -->
     <!---->
-    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.5-local.*" />
-    <PackageReference Include="MonoGame.Runtime.Windows.Vulkan" Version="3.8.5-local.*" />
-    <PackageReference Include="MonoGame.Runtime.Linux.Vulkan" Version="3.8.5-local.*" />
-    <PackageReference Include="MonoGame.Runtime.Mac.Vulkan" Version="3.8.5-local.*" />
+    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.5.1-local.*" />
+    <PackageReference Include="MonoGame.Runtime.Windows.Vulkan" Version="3.8.5.1-local.*" />
+    <PackageReference Include="MonoGame.Runtime.Linux.Vulkan" Version="3.8.5.1-local.*" />
+    <PackageReference Include="MonoGame.Runtime.Mac.Vulkan" Version="3.8.5.1-local.*" />
     <!---->
   </ItemGroup>
   <Import Project="..\VulkanLargeTextures.Content\BuildContent.targets" />

@@ -5,9 +5,9 @@
   </PropertyGroup>
   <ItemGroup>
     <!--
-    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.5-preview.*">
+    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.5.1">
     -->
-    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.5-local.*">
+    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.5.1-local.*">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
   </ItemGroup>
