@@ -1,0 +1,43 @@
+[
+  {
+    "Name": "DesktopGL4",
+    "Projects": [
+      {
+        "Path": "Platforms\\DesktopGL4\\ParticleTestbed.DesktopGL4.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "Content\\Content.csproj",
+        "Action": "None"
+      }
+    ]
+  }
+  ,
+  {
+    "Name": "DesktopVK",
+    "Projects": [
+      {
+        "Path": "Platforms\\DesktopVK\\ParticleTestbed.DesktopVK.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "Content\\Content.csproj",
+        "Action": "None"
+      }
+    ]
+  }
+  ,
+  {
+    "Name": "WindowsDX12",
+    "Projects": [
+      {
+        "Path": "Platforms\\WindowsDX12\\ParticleTestbed.WindowsDX12.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "Content\\Content.csproj",
+        "Action": "None"
+      }
+    ]
+  }
+]
